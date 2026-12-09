@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: Build und Tests
+        run: mvn --batch-mode verify
+
+      - name: Smoke-Test (Service startet und ist gesund)
+        run: |
+          java -jar target/*.jar &
+          for i in $(seq 1 30); do
+            if curl -fs http://localhost:8080/actuator/health | grep -q '"status":"UP"'; then
+              echo "Service ist UP"
+              curl -fs http://localhost:8080/api/ping
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Service wurde nicht gesund"
+          exit 1
